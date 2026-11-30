@@ -135,7 +135,7 @@ _The key elements of your simplified PRD._
 3. The updated route shows added stops marked NEW, removed stops under "Removed," and the new next stop first.
 4. Applying a change never removes stops the dispatcher didn't change: remaining stop count after the update equals the count before, plus added stops, minus removed stops, including routes over 40 stops on Android.
 5. The driver confirms with one tap from the alert or the route screen.
-6. The board shows each driver's status as Sent, Delivered or Acknowledged, each with a timestamp, and updates without a page refresh.
+6. The board shows each driver's status as Sent (on its way), Sent · waiting for signal (queued because the phone is offline), Delivered or Acknowledged, each with a timestamp, and updates without a page refresh. "Sent" alone must never be shown for a change that is stuck in the queue.
 7. "Acknowledged" is set only by the driver's tap; the system never infers it from delivery or app opens.
 
 **Smart behaviors**
