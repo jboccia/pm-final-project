@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B6a Driver Alert Notifications: prototype</title>
+<!--
+  RouteLogic Velocity, B6a Driver Alert Notifications v1 (Module 4, Lab 2).
+  High-fidelity prototype of the PRD in 04-roadmap/roadmap-prd-prototype.md.
+
+  Left: dispatcher board (desktop). Right: driver phone (Android).
+  Push delivery, timing and signal loss are simulated. No external APIs,
+  no login, no storage: all data lives in one in-memory `state` object
+  (the useState pattern), so refreshing the page resets the demo.
+-->
+<style>
+  /* Light theme (default). Every text/background pair is at least 4.5:1. */
+  :root {
+    --bg: #f4f5f7; --surface: #ffffff; --raised: #f7f7f8; --border: #c4c8d0;
+    --text: #16181d; --muted: #474c57; --focus: #1d4ed8;
+    --btn-bg: #1d4ed8; --btn-fg: #ffffff;
+    --info-bg: #dbeafe; --info-fg: #1e3a8a;
+    --ok-bg: #dcfce7;   --ok-fg: #14532d;
+    --warn-bg: #fef3c7; --warn-fg: #713f12;
+    --bad-bg: #fee2e2;  --bad-fg: #7f1d1d;
+    --chip-bg: #eceef2; --chip-fg: #23262d;
+    --phone: #16181d;
+  }
+  :root[data-theme="dark"] {
+    --bg: #111318; --surface: #1b1e25; --raised: #23262e; --border: #3f4451;
+    --text: #eceef2; --muted: #b4bac6; --focus: #93c5fd;
+    --btn-bg: #93c5fd; --btn-fg: #111318;
+    --info-bg: #1e3a8a; --info-fg: #dbeafe;
+    --ok-bg: #14532d;   --ok-fg: #dcfce7;
+    --warn-bg: #713f12; --warn-fg: #fef3c7;
+    --bad-bg: #7f1d1d;  --bad-fg: #fee2e2;
+    --chip-bg: #2c3039; --chip-fg: #eceef2;
+    --phone: #000000;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .page { max-width: 1280px; margin: 0 auto; padding: 20px; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  h1 { margin: 0 0 4px; font-size: 1.45rem; }
+  h2 { margin: 0 0 10px; font-size: 1.1rem; }
+  h3 { margin: 0 0 6px; font-size: 1rem; }
+  p { margin: 0 0 8px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 0.88rem; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; }
+  .btn { background: var(--btn-bg); color: var(--btn-fg); border: 0; padding: 8px 14px; font-weight: 600; }
+  .btn-ghost { background: var(--surface); color: var(--text); border: 1px solid var(--border); padding: 7px 12px; }
+  .btn-small { padding: 4px 10px; font-size: 0.88rem; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  .steps { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin: 14px 0; }
+  .steps ol { margin: 4px 0 0; padding-left: 22px; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
+  @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .board-grid { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 14px; }
+  @media (max-width: 700px) { .board-grid { grid-template-columns: 1fr; } }
+
+  .driver-btn { display: block; width: 100%; text-align: left; margin-bottom: 8px; padding: 8px 10px;
+                background: var(--raised); color: var(--text); border: 1px solid var(--border); }
+  .driver-btn[aria-pressed="true"] { border: 2px solid var(--focus); padding: 7px 9px; }
+  .driver-btn strong { display: block; }
+
+  .stop-list { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto;
+               border: 1px solid var(--border); border-radius: 8px; }
+  .stop-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+                  padding: 7px 10px; border-bottom: 1px solid var(--border); }
+  .stop-list li:last-child { border-bottom: 0; }
+  .stop-list li.new { background: var(--info-bg); color: var(--info-fg); }
+
+  .chip { display: inline-block; font-size: 0.8rem; font-weight: 700; padding: 1px 8px; border-radius: 999px;
+          background: var(--chip-bg); color: var(--chip-fg); white-space: nowrap; }
+  .chip.info { background: var(--info-bg); color: var(--info-fg); }
+  .chip.ok   { background: var(--ok-bg);   color: var(--ok-fg); }
+  .chip.warn { background: var(--warn-bg); color: var(--warn-fg); }
+  .chip.bad  { background: var(--bad-bg);  color: var(--bad-fg); }
+
+  .reassign { border: 2px solid var(--focus); }
+  .reassign fieldset { border: 0; padding: 0; margin: 10px 0; }
+  .reassign legend { font-weight: 700; margin-bottom: 4px; }
+  .reassign label { display: block; margin: 4px 0; }
+
+  .change { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-top: 10px; background: var(--raised); }
+  .trail { list-style: none; padding: 0; margin: 8px 0 0; }
+  .trail li { padding: 6px 0; border-top: 1px solid var(--border); }
+  .banner { border-radius: 8px; padding: 8px 10px; margin-top: 8px; font-weight: 600; }
+  .banner.ok { background: var(--ok-bg); color: var(--ok-fg); }
+  .banner.bad { background: var(--bad-bg); color: var(--bad-fg); }
+  .banner.warn { background: var(--warn-bg); color: var(--warn-fg); }
+
+  /* Driver phone */
+  .phone { background: var(--phone); border-radius: 34px; padding: 12px; position: sticky; top: 12px; }
+  .screen { background: var(--surface); border-radius: 24px; min-height: 640px; overflow: hidden; display: flex; flex-direction: column; }
+  .statusbar { display: flex; justify-content: space-between; padding: 8px 18px; font-size: 0.82rem; font-weight: 600;
+               background: var(--raised); border-bottom: 1px solid var(--border); }
+  .phone-body { padding: 14px; flex: 1; display: flex; flex-direction: column; gap: 10px; }
+  .push { display: block; width: 100%; text-align: left; border: 2px solid var(--focus);
+          background: var(--info-bg); color: var(--info-fg); padding: 10px 12px; border-radius: 14px; }
+  .push strong { display: block; }
+  .next-stop { background: var(--raised); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+  .got-it { width: 100%; padding: 14px; font-size: 1.1rem; }
+  .phone .stop-list { max-height: 300px; }
+  .phone-tabs { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+  .toggle { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div>
+      <h1>B6a Driver Alert Notifications: prototype</h1>
+      <p class="muted">RouteLogic Velocity pilot. A reassignment reaches the driver in seconds, and the dispatcher can see it landed.</p>
+    </div>
+    <div>
+      <button class="btn-ghost" id="theme-toggle" type="button">Switch to dark theme</button>
+      <button class="btn-ghost" id="reset" type="button">Reset demo</button>
+    </div>
+  </header>
+
+  <section class="steps" aria-label="How to use this demo">
+    <strong>Try it:</strong>
+    <ol>
+      <li>On the board, Van 07 is running late. Click <strong>Reassign</strong> on the stop tagged <em>At risk</em>.</li>
+      <li>Pick Van 12, keep "Insert as next stop," and click <strong>Send change</strong>.</li>
+      <li>On the phone (right), tap the alert, then <strong>Got it</strong>. Switch to Van 07's phone to confirm their 46-stop route is intact.</li>
+      <li>Then try the unhappy paths: turn on <strong>No signal</strong> before sending, or don't tap Got it for 30 seconds.</li>
+    </ol>
+  </section>
+
+  <div id="app"></div>
+</div>
+
+<script>
+/* ------------------------------------------------------------------
+   Demo settings. The PRD leaves real values as placeholders.
+------------------------------------------------------------------- */
+var DELIVERY_DELAY_MS = 1500;   // simulated push delivery time
+var NO_CONFIRM_AFTER_S = 30;    // demo stand-in for "[X] minutes" in the PRD
+
+/* ------------------------------------------------------------------
+   Sample data (fictional).
+------------------------------------------------------------------- */
+var STREETS = ["Harbor Rd", "Mill St", "Oak Ave", "Station Rd", "Cedar Ln", "Pine St", "River Dr",
+               "Elm St", "Market St", "Bridge Rd", "Lake Ave", "Park Ln", "Hill Rd", "Union St"];
+
+function makeStops(prefix, count, startHour, seed) {
+  var stops = [];
+  for (var i = 0; i < count; i++) {
+    var mins = startHour * 60 + i * 9;
+    var h = Math.floor(mins / 60) % 24, m = mins % 60;
+    stops.push({
+      id: prefix + "-" + (i + 1),
+      address: (100 + ((i * 37 + seed * 211) % 800)) + " " + STREETS[(i * 5 + seed * 3) % STREETS.length],
+      window: pad(h) + ":" + pad(m) + " to " + pad((h + (m + 30 >= 60 ? 1 : 0)) % 24) + ":" + pad((m + 30) % 60),
+      atRisk: false
+    });
+  }
+  return stops;
+}
+
+function initialState() {
+  var drivers = {
+    v07: { id: "v07", van: "Van 07", name: "Sam",   area: "North loop",  stops: makeStops("N", 46, 18, 0) },
+    v12: { id: "v12", van: "Van 12", name: "Priya", area: "Harbor side", stops: makeStops("H", 18, 19, 1) },
+    v03: { id: "v03", van: "Van 03", name: "Luis",  area: "East ridge",  stops: makeStops("E", 22, 19, 2) }
+  };
+  drivers.v07.stops[2].atRisk = true;  // Van 07 is behind: its third stop will miss its window
+  // The phone's copy of each route = what the driver can actually see.
+  var phones = {};
+  Object.keys(drivers).forEach(function (id) {
+    phones[id] = { stops: drivers[id].stops.slice(), online: true, view: "home", newIds: [], removed: [] };
+  });
+  return {
+    drivers: drivers,
+    phones: phones,
+    selected: "v07",      // driver open on the board
+    phoneOf: "v12",       // whose phone is shown on the right
+    reassign: null,       // { stopId, from, to, asNext }
+    changes: [],          // newest first
+    now: Date.now()
+  };
+}
+
+var state = initialState();
+function setState(patch) { Object.assign(state, patch); render(); }
+
+/* ------------------------------------------------------------------
+   Helpers
+------------------------------------------------------------------- */
+function pad(n) { return (n < 10 ? "0" : "") + n; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+function clock(t) { var d = new Date(t); return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()); }
+function since(from, to) { var s = Math.max(0, Math.round(((to || state.now) - from) / 1000)); return Math.floor(s / 60) + ":" + pad(s % 60); }
+function findStop(driverId, stopId) { return state.drivers[driverId].stops.filter(function (s) { return s.id === stopId; })[0]; }
+
+/* A change waiting on this phone: delivered but not yet acknowledged. */
+function pendingFor(driverId) {
+  return state.changes.filter(function (c) { var r = c.recipients[driverId]; return r && r.deliveredAt && !r.ackAt; });
+}
+function isFlagged(r) { return r.deliveredAt && !r.ackAt && (state.now - r.deliveredAt) / 1000 >= NO_CONFIRM_AFTER_S; }
+
+/* ------------------------------------------------------------------
+   Actions
+------------------------------------------------------------------- */
+function sendChange() {
+  var a = state.reassign;
+  var stop = findStop(a.from, a.stopId);
+  var drivers = state.drivers;
+
+  // 1. Server-side route update: only the changed stop moves; nothing else is touched.
+  drivers[a.from].stops = drivers[a.from].stops.filter(function (s) { return s.id !== stop.id; });
+  var moved = Object.assign({}, stop, { atRisk: false });
+  drivers[a.to].stops = a.asNext ? [moved].concat(drivers[a.to].stops) : drivers[a.to].stops.concat([moved]);
+
+  // 2. Record the change and its per-driver status trail.
+  var sentAt = Date.now();
+  var change = {
+    id: "C" + (state.changes.length + 1), stop: stop, from: a.from, to: a.to, asNext: a.asNext, sentAt: sentAt,
+    recipients: {}
+  };
+  change.recipients[a.from] = { kind: "removed", deliveredAt: null, ackAt: null };
+  change.recipients[a.to]   = { kind: "added",   deliveredAt: null, ackAt: null };
+  state.changes = [change].concat(state.changes);
+  state.reassign = null;
+  state.phoneOf = a.to;
+  render();
+
+  // 3. Push to each affected phone that has signal; others wait in the queue.
+  [a.from, a.to].forEach(function (id) { if (state.phones[id].online) scheduleDelivery(id); });
+}
+
+function scheduleDelivery(driverId) {
+  setTimeout(function () { deliverQueued(driverId); }, DELIVERY_DELAY_MS);
+}
+
+/* Delivers every queued change for a driver, carrying the full updated route with it. */
+function deliverQueued(driverId) {
+  var phone = state.phones[driverId];
+  if (!phone.online) return;  // signal dropped again: stay queued
+  if (!pendingFor(driverId).length) { phone.newIds = []; phone.removed = []; }  // start fresh after the last confirmed change
+  var delivered = false;
+  state.changes.forEach(function (c) {
+    var r = c.recipients[driverId];
+    if (r && !r.deliveredAt) {
+      r.deliveredAt = Date.now();
+      delivered = true;
+      if (r.kind === "added") phone.newIds.push(c.stop.id);
+      else phone.removed.push(c.stop);
+    }
+  });
+  if (delivered) {
+    phone.stops = state.drivers[driverId].stops.slice();  // the route arrives with the alert
+    phone.view = "home";
+    render();
+  }
+}
+
+function acknowledge(driverId) {
+  var t = Date.now();
+  pendingFor(driverId).forEach(function (c) { c.recipients[driverId].ackAt = t; });
+  var phone = state.phones[driverId];
+  phone.removed = [];
+  phone.view = "route";
+  render();
+}
+
+function toggleSignal(driverId) {
+  var phone = state.phones[driverId];
+  phone.online = !phone.online;
+  render();
+  if (phone.online) scheduleDelivery(driverId);
+}
+
+/* ------------------------------------------------------------------
+   Views
+------------------------------------------------------------------- */
+function viewDriverList() {
+  return Object.keys(state.drivers).map(function (id) {
+    var d = state.drivers[id];
+    var risk = d.stops.some(function (s) { return s.atRisk; });
+    return '<button class="driver-btn" type="button" data-key="drv-' + id + '" data-action="select" data-id="' + id + '" aria-pressed="' + (state.selected === id) + '">' +
+      '<strong>' + esc(d.van) + ' · ' + esc(d.name) + '</strong>' +
+      '<span class="small muted">' + esc(d.area) + ' · ' + d.stops.length + ' stops</span> ' +
+      (risk ? '<span class="chip warn">Running late</span>' : '') + '</button>';
+  }).join("");
+}
+
+function viewStops() {
+  var d = state.drivers[state.selected];
+  return '<h3>' + esc(d.van) + ' route · ' + d.stops.length + ' stops remaining</h3>' +
+    '<ul class="stop-list" aria-label="' + esc(d.van) + ' stops">' + d.stops.map(function (s, i) {
+      return '<li><span><strong>' + (i + 1) + '.</strong> ' + esc(s.address) +
+        ' <span class="small muted">' + esc(s.window) + '</span>' +
+        (s.atRisk ? ' <span class="chip warn">At risk</span>' : '') + '</span>' +
+        '<button class="btn-ghost btn-small" type="button" data-key="re-' + s.id + '" data-action="open-reassign" data-stop="' + s.id + '">Reassign</button></li>';
+    }).join("") + '</ul>';
+}
+
+function viewReassign() {
+  var a = state.reassign;
+  if (!a) return "";
+  var stop = findStop(a.from, a.stopId);
+  var options = Object.keys(state.drivers).filter(function (id) { return id !== a.from; }).map(function (id) {
+    var d = state.drivers[id];
+    return '<label><input type="radio" name="to" data-key="to-' + id + '" data-action="pick-to" value="' + id + '"' + (a.to === id ? " checked" : "") + '> ' +
+      esc(d.van) + ' · ' + esc(d.name) + ' <span class="small muted">(' + esc(d.area) + ', ' + d.stops.length + ' stops)</span></label>';
+  }).join("");
+  return '<section class="panel reassign" aria-labelledby="ra-h">' +
+    '<h2 id="ra-h">Reassign stop</h2>' +
+    '<p><strong>' + esc(stop.address) + '</strong> · window ' + esc(stop.window) + ' · from ' + esc(state.drivers[a.from].van) + '</p>' +
+    '<fieldset><legend>Move to</legend>' + options + '</fieldset>' +
+    '<label class="toggle"><input type="checkbox" data-key="asnext" data-action="toggle-next"' + (a.asNext ? " checked" : "") + '> Insert as next stop</label>' +
+    '<p class="small muted">Both drivers get a push alert with their updated route.</p>' +
+    '<button class="btn" type="button" data-key="send" data-action="send"' + (a.to ? "" : " disabled") + '>Send change</button> ' +
+    '<button class="btn-ghost" type="button" data-key="cancel" data-action="cancel">Cancel</button>' +
+    '</section>';
+}
+
+function statusChip(r, online) {
+  if (r.ackAt) return '<span class="chip ok">Acknowledged</span>';
+  if (r.deliveredAt) return isFlagged(r) ? '<span class="chip bad">No confirmation</span>' : '<span class="chip info">Delivered</span>';
+  return online ? '<span class="chip">Sent</span>' : '<span class="chip warn">Sent · waiting for signal</span>';
+}
+
+function viewChanges() {
+  if (!state.changes.length) {
+    return '<section class="panel" aria-labelledby="ch-h"><h2 id="ch-h">Recent changes</h2>' +
+      '<p class="muted">No changes sent yet. Each reassignment will show Sent, Delivered and Acknowledged here.</p></section>';
+  }
+  return '<section class="panel" aria-labelledby="ch-h" aria-live="polite"><h2 id="ch-h">Recent changes</h2>' +
+    state.changes.map(function (c) {
+      var ids = Object.keys(c.recipients);
+      var allAck = ids.every(function (id) { return c.recipients[id].ackAt; });
+      var lastAck = Math.max.apply(null, ids.map(function (id) { return c.recipients[id].ackAt || 0; }));
+      var trail = ids.map(function (id) {
+        var r = c.recipients[id], d = state.drivers[id];
+        var parts = ['Sent ' + clock(c.sentAt)];
+        if (r.deliveredAt) parts.push('Delivered ' + clock(r.deliveredAt));
+        if (r.ackAt) parts.push('Acknowledged ' + clock(r.ackAt) + ' (' + since(c.sentAt, r.ackAt) + ' after send)');
+        return '<li><strong>' + esc(d.van) + '</strong> <span class="small muted">(stop ' + r.kind + ')</span> ' + statusChip(r, state.phones[id].online) +
+          '<div class="small">' + parts.join(' → ') + '</div>' +
+          (isFlagged(r) ? '<div class="banner bad">No confirmation after ' + NO_CONFIRM_AFTER_S + 's (demo stand-in for [X] min). Call ' + esc(d.name) + ' in ' + esc(d.van) + '.</div>' : '') +
+          (!r.deliveredAt && !state.phones[id].online ? '<div class="banner warn">' + esc(d.van) + ' has no signal. The alert is queued and will send when signal returns.</div>' : '') +
+          '</li>';
+      }).join("");
+      return '<div class="change">' +
+        '<h3>' + esc(c.stop.address) + ': ' + esc(state.drivers[c.from].van) + ' → ' + esc(state.drivers[c.to].van) + '</h3>' +
+        '<p class="small muted">' + (c.asNext ? 'Inserted as next stop' : 'Added to end of route') + ' · elapsed <span data-elapsed="' + c.id + '">' + since(c.sentAt, allAck ? lastAck : null) + '</span></p>' +
+        '<ul class="trail">' + trail + '</ul>' +
+        (allAck ? '<div class="banner ok">Both drivers confirmed in ' + since(c.sentAt, lastAck) + '. Before Velocity: 8 to 15 minutes with no alert. No WhatsApp follow-up needed.</div>' : '') +
+        '</div>';
+    }).join("") + '</section>';
+}
+
+function viewPhone() {
+  var id = state.phoneOf, d = state.drivers[id], phone = state.phones[id];
+  var pending = pendingFor(id);
+  var tabs = Object.keys(state.drivers).map(function (k) {
+    var dot = pendingFor(k).length ? ' <span class="chip info">1 alert</span>' : '';
+    return '<button class="btn-ghost btn-small" type="button" data-key="ph-' + k + '" data-action="phone" data-id="' + k + '" aria-pressed="' + (k === id) + '">' + esc(state.drivers[k].van) + dot + '</button>';
+  }).join("");
+
+  var body = "";
+  if (pending.length && phone.view === "home") {
+    var added = phone.newIds.length, removed = phone.removed.length;
+    var summary = [added ? added + " stop added" : "", removed ? removed + " stop removed" : ""].filter(Boolean).join(", ");
+    body += '<button class="push" type="button" data-key="push" data-action="open-route">' +
+      '<strong>Route changed: ' + summary + '</strong>' +
+      '<span class="small">' + (added && pending.some(function (c) { return c.asNext; }) ? 'Your next stop changed. ' : '') + 'Tap to view</span></button>';
+  }
+
+  if (phone.view === "route" && pending.length) {
+    body += '<div class="next-stop"><strong>Changes from dispatch</strong>' +
+      phone.newIds.map(function (sid) {
+        var s = phone.stops.filter(function (x) { return x.id === sid; })[0];
+        return s ? '<div><span class="chip info">NEW</span> ' + esc(s.address) + '</div>' : '';
+      }).join("") +
+      phone.removed.map(function (s) { return '<div><span class="chip warn">Removed</span> ' + esc(s.address) + '</div>'; }).join("") +
+      '</div>' +
+      '<button class="btn got-it" type="button" data-key="gotit" data-action="ack">Got it</button>';
+  }
+
+  var next = phone.stops[0];
+  body += '<div class="next-stop"><span class="small muted">Next stop</span><div><strong>' + esc(next.address) + '</strong></div>' +
+    '<div class="small">Window ' + esc(next.window) + '</div>' +
+    (phone.newIds.indexOf(next.id) >= 0 ? '<span class="chip info">NEW</span>' : '') + '</div>';
+
+  body += '<div><strong>' + phone.stops.length + ' stops remaining</strong> <span class="chip ok">Route intact</span></div>' +
+    '<ul class="stop-list" aria-label="Driver route">' + phone.stops.map(function (s, i) {
+      return '<li class="' + (phone.newIds.indexOf(s.id) >= 0 ? 'new' : '') + '"><span>' + (i + 1) + '. ' + esc(s.address) + '</span>' +
+        (phone.newIds.indexOf(s.id) >= 0 ? '<span class="chip info">NEW</span>' : '') + '</li>';
+    }).join("") + '</ul>';
+
+  return '<div class="phone-tabs" role="group" aria-label="Show phone for">' + tabs + '</div>' +
+    '<label class="toggle"><input type="checkbox" data-key="signal" data-action="signal"' + (phone.online ? "" : " checked") + '> No signal on ' + esc(d.van) + '\'s phone</label>' +
+    '<div class="phone" aria-label="Driver phone"><div class="screen">' +
+    '<div class="statusbar"><span>RouteLogic Driver · ' + esc(d.van) + '</span><span>' + (phone.online ? 'Signal ●●●' : 'No signal') + '</span></div>' +
+    '<div class="phone-body" aria-live="polite">' + body + '</div></div></div>';
+}
+
+function render() {
+  var focusKey = document.activeElement && document.activeElement.getAttribute("data-key");
+  document.getElementById("app").innerHTML =
+    '<div class="layout">' +
+      '<div>' +
+        '<section class="panel" aria-labelledby="board-h"><h2 id="board-h">Dispatcher board</h2>' +
+          '<div class="board-grid"><div>' + viewDriverList() + '</div><div>' + viewStops() + '</div></div></section>' +
+        viewReassign() + viewChanges() +
+      '</div>' +
+      '<aside aria-label="Driver phone">' + '<h2>Driver phone</h2>' + viewPhone() + '</aside>' +
+    '</div>';
+  if (focusKey) {
+    var el = document.querySelector('[data-key="' + focusKey + '"]');
+    if (el) el.focus();
+  }
+}
+
+/* ------------------------------------------------------------------
+   Events
+------------------------------------------------------------------- */
+document.getElementById("app").addEventListener("click", function (e) {
+  var el = e.target.closest("[data-action]");
+  if (!el) return;
+  var act = el.getAttribute("data-action");
+  if (act === "select") setState({ selected: el.getAttribute("data-id") });
+  else if (act === "open-reassign") setState({ reassign: { stopId: el.getAttribute("data-stop"), from: state.selected, to: null, asNext: true } });
+  else if (act === "pick-to") { state.reassign.to = el.value; render(); }
+  else if (act === "toggle-next") { state.reassign.asNext = el.checked; render(); }
+  else if (act === "cancel") setState({ reassign: null });
+  else if (act === "send") sendChange();
+  else if (act === "phone") setState({ phoneOf: el.getAttribute("data-id") });
+  else if (act === "open-route") { state.phones[state.phoneOf].view = "route"; render(); }
+  else if (act === "ack") acknowledge(state.phoneOf);
+  else if (act === "signal") toggleSignal(state.phoneOf);
+});
+
+document.getElementById("reset").addEventListener("click", function () { state = initialState(); render(); });
+
+/* Clock tick: refresh elapsed times; re-render only when a "no confirmation" flag appears. */
+var lastFlags = "";
+setInterval(function () {
+  state.now = Date.now();
+  var flags = state.changes.map(function (c) {
+    return Object.keys(c.recipients).map(function (id) { return isFlagged(c.recipients[id]) ? 1 : 0; }).join("");
+  }).join("|");
+  if (flags !== lastFlags) { lastFlags = flags; render(); return; }
+  state.changes.forEach(function (c) {
+    var ids = Object.keys(c.recipients);
+    if (ids.every(function (id) { return c.recipients[id].ackAt; })) return;
+    var span = document.querySelector('[data-elapsed="' + c.id + '"]');
+    if (span) span.textContent = since(c.sentAt);
+  });
+}, 1000);
+
+/* Theme toggle */
+(function () {
+  var root = document.documentElement, btn = document.getElementById("theme-toggle");
+  function apply(t) { root.setAttribute("data-theme", t); btn.textContent = t === "dark" ? "Switch to light theme" : "Switch to dark theme"; }
+  apply(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  btn.addEventListener("click", function () { apply(root.getAttribute("data-theme") === "dark" ? "light" : "dark"); });
+})();
+
+render();
+</script>
+</body>
+</html>
