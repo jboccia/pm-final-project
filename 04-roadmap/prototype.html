@@ -140,10 +140,10 @@
 
 <script>
 /* ------------------------------------------------------------------
-   Demo settings. The PRD leaves real values as placeholders.
+   Demo settings. The PRD flags a driver after 3 minutes; the demo shortens it.
 ------------------------------------------------------------------- */
 var DELIVERY_DELAY_MS = 1500;   // simulated push delivery time
-var NO_CONFIRM_AFTER_S = 30;    // demo stand-in for "[X] minutes" in the PRD
+var NO_CONFIRM_AFTER_S = 30;    // demo stand-in for the PRD's 3 minutes
 
 /* ------------------------------------------------------------------
    Sample data (fictional).
@@ -347,7 +347,7 @@ function viewChanges() {
         if (r.ackAt) parts.push('Acknowledged ' + clock(r.ackAt) + ' (' + since(c.sentAt, r.ackAt) + ' after send)');
         return '<li><strong>' + esc(d.van) + '</strong> <span class="small muted">(stop ' + r.kind + ')</span> ' + statusChip(r, state.phones[id].online) +
           '<div class="small">' + parts.join(' → ') + '</div>' +
-          (isFlagged(r) ? '<div class="banner bad">No confirmation after ' + NO_CONFIRM_AFTER_S + 's (demo stand-in for [X] min). Call ' + esc(d.name) + ' in ' + esc(d.van) + '.</div>' : '') +
+          (isFlagged(r) ? '<div class="banner bad">No confirmation after ' + NO_CONFIRM_AFTER_S + 's (demo stand-in for 3 min). Call ' + esc(d.name) + ' in ' + esc(d.van) + '.</div>' : '') +
           (!r.deliveredAt && !state.phones[id].online ? '<div class="banner warn">' + esc(d.van) + ' has no signal. The alert is queued and will send when signal returns.</div>' : '') +
           '</li>';
       }).join("");
