@@ -109,6 +109,15 @@
   .got-it { width: 100%; padding: 14px; font-size: 1.1rem; }
   .phone .stop-list { max-height: 300px; }
   .phone-tabs { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+  .calls h2 { display: flex; align-items: center; gap: 8px; }
+  .call-list { list-style: none; margin: 0; padding: 0; }
+  .call-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+                  padding: 10px 12px; margin-top: 8px; border-radius: 8px; background: var(--raised);
+                  border: 1px solid var(--border); border-left: 6px solid var(--bad-fg); }
+  .call-list li.warn { border-left-color: var(--warn-fg); }
+  .call-list li.called { border-left-color: var(--muted); }
+  .call-actions { display: flex; align-items: center; gap: 10px; }
+  .phone-num { font-weight: 700; font-variant-numeric: tabular-nums; }
   .toggle { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
 </style>
 </head>
@@ -131,7 +140,7 @@
       <li>On the board, Van 07 is running late. Click <strong>Reassign</strong> on the stop tagged <em>At risk</em>.</li>
       <li>Pick Van 12, keep "Insert as next stop," and click <strong>Send change</strong>.</li>
       <li>On the phone (right), tap the alert, then <strong>Got it</strong>. Switch to Van 07's phone to confirm their 46-stop route is intact.</li>
-      <li>Then try the unhappy paths: turn on <strong>No signal</strong> before sending, or don't tap Got it for 30 seconds.</li>
+      <li>Then try the unhappy paths: turn on <strong>No signal</strong> before sending, or don't tap Got it for 30 seconds. Either one puts the driver on the <strong>Needs a call</strong> list at the top, with their number and a <strong>Mark as called</strong> button.</li>
     </ol>
   </section>
 
@@ -143,7 +152,8 @@
    Demo settings. The PRD flags a driver after 3 minutes; the demo shortens it.
 ------------------------------------------------------------------- */
 var DELIVERY_DELAY_MS = 1500;   // simulated push delivery time
-var NO_CONFIRM_AFTER_S = 30;    // demo stand-in for the PRD's 3 minutes
+var NO_CONFIRM_AFTER_S = 30;    // demo stand-in for the PRD's 3 minutes (no "Got it")
+var NO_SIGNAL_AFTER_S = 30;     // demo stand-in for the PRD's 3 minutes (offline, nothing queued)
 
 /* ------------------------------------------------------------------
    Sample data (fictional).
@@ -168,15 +178,15 @@ function makeStops(prefix, count, startHour, seed) {
 
 function initialState() {
   var drivers = {
-    v07: { id: "v07", van: "Van 07", name: "Sam",   area: "North loop",  stops: makeStops("N", 46, 18, 0) },
-    v12: { id: "v12", van: "Van 12", name: "Priya", area: "Harbor side", stops: makeStops("H", 18, 19, 1) },
-    v03: { id: "v03", van: "Van 03", name: "Luis",  area: "East ridge",  stops: makeStops("E", 22, 19, 2) }
+    v07: { id: "v07", van: "Van 07", name: "Sam",   phone: "555-0107", area: "North loop",  stops: makeStops("N", 46, 18, 0) },
+    v12: { id: "v12", van: "Van 12", name: "Priya", phone: "555-0112", area: "Harbor side", stops: makeStops("H", 18, 19, 1) },
+    v03: { id: "v03", van: "Van 03", name: "Luis",  phone: "555-0103", area: "East ridge",  stops: makeStops("E", 22, 19, 2) }
   };
   drivers.v07.stops[2].atRisk = true;  // Van 07 is behind: its third stop will miss its window
   // The phone's copy of each route = what the driver can actually see.
   var phones = {};
   Object.keys(drivers).forEach(function (id) {
-    phones[id] = { stops: drivers[id].stops.slice(), online: true, view: "home", newIds: [], removed: [] };
+    phones[id] = { stops: drivers[id].stops.slice(), online: true, offlineSince: null, view: "home", newIds: [], removed: [] };
   });
   return {
     drivers: drivers,
@@ -185,6 +195,7 @@ function initialState() {
     phoneOf: "v12",       // whose phone is shown on the right
     reassign: null,       // { stopId, from, to, asNext }
     changes: [],          // newest first
+    calls: {},            // driverId -> time the dispatcher marked them as called
     now: Date.now()
   };
 }
@@ -257,6 +268,7 @@ function deliverQueued(driverId) {
     }
   });
   if (delivered) {
+    delete state.calls[driverId];
     phone.stops = state.drivers[driverId].stops.slice();  // the route arrives with the alert
     phone.view = "home";
     render();
@@ -269,14 +281,69 @@ function acknowledge(driverId) {
   var phone = state.phones[driverId];
   phone.removed = [];
   phone.view = "route";
+  delete state.calls[driverId];
   render();
 }
 
 function toggleSignal(driverId) {
   var phone = state.phones[driverId];
   phone.online = !phone.online;
+  phone.offlineSince = phone.online ? null : Date.now();
+  if (phone.online) delete state.calls[driverId];
   render();
   if (phone.online) scheduleDelivery(driverId);
+}
+
+/* ------------------------------------------------------------------
+   "Needs a call": drivers the dispatcher should phone right now.
+   1. No signal and a route change is waiting  -> flag immediately.
+   2. No signal for NO_SIGNAL_AFTER_S, nothing waiting -> flag.
+   3. Change delivered NO_CONFIRM_AFTER_S ago with no "Got it" -> flag.
+   Entries clear themselves when the driver reconnects or confirms.
+------------------------------------------------------------------- */
+function callList() {
+  var out = [];
+  Object.keys(state.drivers).forEach(function (id) {
+    var phone = state.phones[id];
+    var queued = state.changes.filter(function (c) { var r = c.recipients[id]; return r && !r.deliveredAt; });
+    var unconfirmed = state.changes.filter(function (c) { var r = c.recipients[id]; return r && isFlagged(r); });
+    if (!phone.online && queued.length) {
+      out.push({ id: id, level: "bad", reason: "No signal: route change not delivered",
+                 detail: queued.length + (queued.length > 1 ? " changes" : " change") + " waiting · offline for ", since: phone.offlineSince });
+    } else if (!phone.online && (state.now - phone.offlineSince) / 1000 >= NO_SIGNAL_AFTER_S) {
+      out.push({ id: id, level: "warn", reason: "No signal",
+                 detail: "No pending changes · offline for ", since: phone.offlineSince });
+    }
+    if (unconfirmed.length) {
+      var first = Math.min.apply(null, unconfirmed.map(function (c) { return c.recipients[id].deliveredAt; }));
+      out.push({ id: id, level: "bad", reason: "Hasn't confirmed route change",
+                 detail: "Delivered, no \"Got it\" for ", since: first });
+    }
+  });
+  return out;
+}
+function needsCall(id) { return callList().some(function (c) { return c.id === id; }); }
+
+function viewCallList() {
+  var list = callList();
+  if (!list.length) {
+    return '<section class="panel calls" aria-labelledby="call-h" aria-live="polite"><h2 id="call-h">Needs a call</h2>' +
+      '<p><span class="chip ok">All clear</span> No driver needs a call right now. Drivers appear here if they lose signal or haven\'t confirmed a change.</p></section>';
+  }
+  var items = list.map(function (c) {
+    var d = state.drivers[c.id], calledAt = state.calls[c.id];
+    var action = calledAt
+      ? '<span class="chip">Called ' + clock(calledAt) + '</span>'
+      : '<button class="btn btn-small" type="button" data-key="call-' + c.id + '-' + c.level + '" data-action="mark-called" data-id="' + c.id + '">Mark as called</button>';
+    return '<li class="' + (calledAt ? 'called' : c.level) + '"><div>' +
+      '<strong>' + esc(d.van) + ' · ' + esc(d.name) + '</strong> <span class="chip ' + c.level + '">' + esc(c.reason) + '</span>' +
+      '<div class="small">' + esc(c.detail) + '<span data-since="' + c.since + '">' + since(c.since) + '</span></div></div>' +
+      '<div class="call-actions"><span class="phone-num">Tel ' + esc(d.phone) + '</span>' + action + '</div></li>';
+  }).join("");
+  return '<section class="panel calls" aria-labelledby="call-h" aria-live="polite">' +
+    '<h2 id="call-h">Needs a call <span class="chip bad">' + list.length + '</span></h2>' +
+    '<p class="small muted">Call these drivers directly instead of messaging the whole group. Entries clear when the driver reconnects or taps "Got it."</p>' +
+    '<ul class="call-list">' + items + '</ul></section>';
 }
 
 /* ------------------------------------------------------------------
@@ -289,7 +356,9 @@ function viewDriverList() {
     return '<button class="driver-btn" type="button" data-key="drv-' + id + '" data-action="select" data-id="' + id + '" aria-pressed="' + (state.selected === id) + '">' +
       '<strong>' + esc(d.van) + ' · ' + esc(d.name) + '</strong>' +
       '<span class="small muted">' + esc(d.area) + ' · ' + d.stops.length + ' stops</span> ' +
-      (risk ? '<span class="chip warn">Running late</span>' : '') + '</button>';
+      (risk ? '<span class="chip warn">Running late</span> ' : '') +
+      (!state.phones[id].online ? '<span class="chip warn">No signal</span> ' : '') +
+      (needsCall(id) ? '<span class="chip bad">Needs a call</span>' : '') + '</button>';
   }).join("");
 }
 
@@ -411,6 +480,7 @@ function render() {
   document.getElementById("app").innerHTML =
     '<div class="layout">' +
       '<div>' +
+        viewCallList() +
         '<section class="panel" aria-labelledby="board-h"><h2 id="board-h">Dispatcher board</h2>' +
           '<div class="board-grid"><div>' + viewDriverList() + '</div><div>' + viewStops() + '</div></div></section>' +
         viewReassign() + viewChanges() +
@@ -440,17 +510,18 @@ document.getElementById("app").addEventListener("click", function (e) {
   else if (act === "open-route") { state.phones[state.phoneOf].view = "route"; render(); }
   else if (act === "ack") acknowledge(state.phoneOf);
   else if (act === "signal") toggleSignal(state.phoneOf);
+  else if (act === "mark-called") { state.calls[el.getAttribute("data-id")] = Date.now(); render(); }
 });
 
 document.getElementById("reset").addEventListener("click", function () { state = initialState(); render(); });
 
-/* Clock tick: refresh elapsed times; re-render only when a "no confirmation" flag appears. */
+/* Clock tick: refresh elapsed times; re-render only when a flag or the call list changes. */
 var lastFlags = "";
 setInterval(function () {
   state.now = Date.now();
   var flags = state.changes.map(function (c) {
     return Object.keys(c.recipients).map(function (id) { return isFlagged(c.recipients[id]) ? 1 : 0; }).join("");
-  }).join("|");
+  }).join("|") + "#" + callList().map(function (c) { return c.id + c.level; }).join(",");
   if (flags !== lastFlags) { lastFlags = flags; render(); return; }
   state.changes.forEach(function (c) {
     var ids = Object.keys(c.recipients);
@@ -458,6 +529,7 @@ setInterval(function () {
     var span = document.querySelector('[data-elapsed="' + c.id + '"]');
     if (span) span.textContent = since(c.sentAt);
   });
+  document.querySelectorAll("[data-since]").forEach(function (el) { el.textContent = since(+el.getAttribute("data-since")); });
 }, 1000);
 
 /* Theme toggle */

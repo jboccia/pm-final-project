@@ -124,9 +124,9 @@ _The key elements of your simplified PRD._
 
 | # | Screen | UI elements |
 |---|---|---|
-| 1 | **Entry point: dispatcher board** | Driver list with van, stop count and status; the selected driver's stops with an "At risk" tag on late stops; a **Reassign** button on each stop; a "Recent changes" panel. |
+| 1 | **Entry point: dispatcher board** | A **Needs a call** list at the top (driver, reason, time elapsed, phone number, **Mark as called** button; "All clear" when empty); driver list with van, stop count, and **No signal** / **Needs a call** badges; the selected driver's stops with an "At risk" tag on late stops; a **Reassign** button on each stop; a "Recent changes" panel. |
 | 2 | **Feature core: reassign and alert** | Dispatcher side: reassign panel with stop details, target driver picker, "Insert as next stop" option, **Send change** button. Driver side (phone): push alert banner ("Route changed: 1 stop added"), updated route with NEW and Removed markers, new next stop pinned at top, stop count, one-tap **Got it** button. |
-| 3 | **Success / confirmation: delivery status** | On the board: a status trail per affected driver (Sent → Delivered → Acknowledged) with timestamps, elapsed time since send, a "No WhatsApp follow-up needed" confirmation when everyone has acknowledged, and a "No confirmation: call driver" flag if not. |
+| 3 | **Success / confirmation: delivery status** | On the board: a status trail per affected driver (Sent → Delivered → Acknowledged) with timestamps, elapsed time since send, a "No WhatsApp follow-up needed" confirmation when everyone has acknowledged, and the driver added to the **Needs a call** list if they lose signal or don't confirm. |
 
 **Functional requirements** (from Must Have)
 
@@ -137,13 +137,15 @@ _The key elements of your simplified PRD._
 5. The driver confirms with one tap from the alert or the route screen.
 6. The board shows each driver's status as Sent (on its way), Sent · waiting for signal (queued because the phone is offline), Delivered or Acknowledged, each with a timestamp, and updates without a page refresh. "Sent" alone must never be shown for a change that is stuck in the queue.
 7. "Acknowledged" is set only by the driver's tap; the system never infers it from delivery or app opens.
+8. The board shows a **Needs a call** list so the dispatcher phones the right driver instead of messaging the whole group. A driver is added (a) immediately when their phone has no signal and a route change is waiting, (b) after 3 minutes with no signal even if nothing is waiting, or (c) when a delivered change has had no "Got it" for 3 minutes. Each entry shows the driver, the reason, how long, their phone number and a **Mark as called** action, and clears itself when the driver reconnects and receives the change or taps "Got it." (Promoted from Should Have.)
 
 **Smart behaviors**
 
 | Situation | Outcome |
 |---|---|
-| If the driver's phone has no signal when the change is sent | Then status stays "Sent · waiting for signal," the alert is queued, and it is delivered automatically when signal returns. |
-| If a driver hasn't tapped "Got it" within 3 minutes of delivery | Then the board flags the row "No confirmation: call driver" so the dispatcher calls one driver instead of messaging the group. |
+| If the driver's phone has no signal when the change is sent | Then status stays "Sent · waiting for signal," the alert is queued, the driver goes straight onto the **Needs a call** list, and the alert is delivered automatically when signal returns. |
+| If a driver has had no signal for 3 minutes with no change waiting | Then they appear on **Needs a call** as "No signal" (lower urgency), so the dispatcher knows they can't receive a change before sending one. |
+| If a driver hasn't tapped "Got it" within 3 minutes of delivery | Then the row is flagged "No confirmation" and the driver goes onto the **Needs a call** list with their number, so the dispatcher calls one driver instead of messaging the group. |
 | If the dispatcher sends several changes to the same driver within 60 seconds | Then they go out as one alert listing every change. |
 | If the reassigned stop was the driver's next stop | Then the alert says "Your next stop changed" and the route screen opens on the new next stop. |
 | If the change data on the phone doesn't match the latest saved change | Then the phone keeps showing the last confirmed route with "Updating route…" and hides "Got it" until the correct version arrives. |
@@ -170,7 +172,7 @@ _The key elements of your simplified PRD._
 **Edge cases**
 
 - **No signal (rural routes):** the alert queues; the board shows "waiting for signal" instead of a false "Delivered."
-- **Driver never confirms:** after 3 minutes the row is flagged for a call; the change is not resent automatically, to avoid duplicate alerts.
+- **Driver never confirms:** after 3 minutes the driver goes onto the **Needs a call** list; the change is not resent automatically, to avoid duplicate alerts.
 - **Long Android routes (40+ stops):** the update applies only the changed stops; if it fails, the phone keeps the previous full route rather than showing a blank list.
 - **Stop reassigned twice in quick succession:** only the latest version is shown; superseded alerts are marked "Replaced by a newer change."
 - **Safety and hallucination guard:** the phone never displays a route it can't match to the latest saved version, and the board never shows "Acknowledged" without a driver tap. If data is uncertain, both sides say so ("Updating route…", "Not confirmed") instead of guessing. Alerts are glanceable and need one tap, so drivers aren't reading long text while driving.
@@ -196,4 +198,4 @@ _A visual or interactive model of your proposed solution._
 
 Prototype: [`04-roadmap/prototype.html`](prototype.html)
 
-Demonstrates the B6a core flow: a dispatcher reassigns an at-risk stop, both drivers get a push alert with their updated route (the 46-stop route stays intact), and the board shows Sent → Delivered → Acknowledged, including the no-signal and no-confirmation cases.
+Demonstrates the B6a core flow: a dispatcher reassigns an at-risk stop, both drivers get a push alert with their updated route (the 46-stop route stays intact), and the board shows Sent → Delivered → Acknowledged, and a **Needs a call** list flags any driver with no signal or no confirmation, with their number and a "Mark as called" button.
