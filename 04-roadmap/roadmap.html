@@ -4,182 +4,498 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RouteLogic Velocity: Now / Next / Later Roadmap</title>
+<!--
+  RouteLogic Velocity roadmap (Module 4, Lab 1).
+  Same scoring data as 04-roadmap/roadmap-prd-prototype.md.
+  Every card is plain HTML below; click a card to open it (no script needed).
+  The only script is the light/dark theme toggle at the bottom.
+-->
 <style>
+  /* Light theme (default). All text/background pairs are at least 7.8:1 contrast. */
   :root {
     --bg: #f7f7f8; --surface: #ffffff; --border: #c9ccd3;
-    --text: #16181d; --muted: #474c57; --accent: #1d4ed8;
+    --text: #16181d; --muted: #474c57; --focus: #1d4ed8;
     --core-bg: #dbeafe; --core-fg: #1e3a8a;
-    --adj-bg: #fef3c7; --adj-fg: #713f12;
-    --exp-bg: #ede9fe; --exp-fg: #4c1d95;
-    --cut-bg: #fee2e2; --cut-fg: #7f1d1d;
-    --q-bg: #eceef2; --q-fg: #23262d;
-    --focus: #1d4ed8;
+    --adj-bg: #fef3c7;  --adj-fg: #713f12;
+    --exp-bg: #ede9fe;  --exp-fg: #4c1d95;
+    --sink-bg: #fee2e2; --sink-fg: #7f1d1d;
+    --chip-bg: #eceef2; --chip-fg: #23262d;
   }
-  [data-theme="dark"] {
+  /* Dark theme: follows the device setting, or the toggle button. */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111318; --surface: #1b1e25; --border: #3a3f4b;
+      --text: #eceef2; --muted: #b4bac6; --focus: #93c5fd;
+      --core-bg: #1e3a8a; --core-fg: #dbeafe;
+      --adj-bg: #713f12;  --adj-fg: #fef3c7;
+      --exp-bg: #4c1d95;  --exp-fg: #ede9fe;
+      --sink-bg: #7f1d1d; --sink-fg: #fee2e2;
+      --chip-bg: #2c3039; --chip-fg: #eceef2;
+    }
+  }
+  :root[data-theme="dark"] {
     --bg: #111318; --surface: #1b1e25; --border: #3a3f4b;
-    --text: #eceef2; --muted: #b4bac6; --accent: #93c5fd;
+    --text: #eceef2; --muted: #b4bac6; --focus: #93c5fd;
     --core-bg: #1e3a8a; --core-fg: #dbeafe;
-    --adj-bg: #713f12; --adj-fg: #fef3c7;
-    --exp-bg: #4c1d95; --exp-fg: #ede9fe;
-    --cut-bg: #7f1d1d; --cut-fg: #fee2e2;
-    --q-bg: #2c3039; --q-fg: #eceef2;
-    --focus: #93c5fd;
+    --adj-bg: #713f12;  --adj-fg: #fef3c7;
+    --exp-bg: #4c1d95;  --exp-fg: #ede9fe;
+    --sink-bg: #7f1d1d; --sink-fg: #fee2e2;
+    --chip-bg: #2c3039; --chip-fg: #eceef2;
   }
+
   * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-         background: var(--bg); color: var(--text); }
-  header { padding: 24px 28px 8px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: space-between; }
-  h1 { margin: 0 0 4px; font-size: 1.5rem; }
-  h2 { margin: 0 0 4px; font-size: 1.15rem; }
-  .sub { color: var(--muted); margin: 0; max-width: 900px; }
-  .anchors { padding: 0 28px; color: var(--muted); max-width: 1100px; }
-  .anchors strong { color: var(--text); }
-  button.theme { background: var(--surface); color: var(--text); border: 1px solid var(--border);
-                 border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
-  .mix { margin: 12px 28px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border);
-         border-radius: 10px; }
-  .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 12px 28px; }
-  @media (max-width: 900px) { .board { grid-template-columns: 1fr; } }
-  .lane { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
-  .lane-desc { color: var(--muted); font-size: 0.9rem; margin: 0 0 10px; }
-  .card { display: block; width: 100%; text-align: left; font: inherit; color: var(--text);
-          background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
-          padding: 10px 12px; margin-bottom: 10px; cursor: pointer; }
-  .card:hover { border-color: var(--accent); }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .page { max-width: 1240px; margin: 0 auto; padding: 28px 24px 40px; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: flex-start; }
+  h1 { margin: 0 0 6px; font-size: 1.75rem; line-height: 1.25; }
+  h2 { margin: 0 0 4px; font-size: 1.3rem; }
+  p { margin: 0 0 10px; }
+  .muted { color: var(--muted); }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; margin: 18px 0; }
+  .panel ul { margin: 6px 0 0; padding-left: 22px; }
+  .panel li { margin-bottom: 4px; }
+  #theme-toggle { font: inherit; font-size: 0.95rem; padding: 8px 14px; border-radius: 8px; cursor: pointer;
+                  background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+
+  .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  @media (max-width: 960px) { .board { grid-template-columns: 1fr; } }
+  .lane { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .lane > p { font-size: 0.95rem; }
+  .cut-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+
+  .card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; }
+  .card summary { list-style: none; cursor: pointer; padding: 12px 14px; display: block; }
+  .card summary::-webkit-details-marker { display: none; }
+  .card summary:hover { background: var(--chip-bg); border-radius: 10px; }
   :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-  .card-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-  .id { font-weight: 700; color: var(--muted); }
-  .title { font-weight: 600; margin: 2px 0 6px; }
+  .id { display: block; font-weight: 700; color: var(--muted); font-size: 0.9rem; }
+  .title { display: block; font-weight: 650; font-size: 1.05rem; margin: 2px 0 8px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { font-size: 0.8rem; padding: 2px 8px; border-radius: 999px; background: var(--q-bg); color: var(--q-fg); font-weight: 600; }
+  .chip { font-size: 0.85rem; font-weight: 600; padding: 2px 10px; border-radius: 999px;
+          background: var(--chip-bg); color: var(--chip-fg); }
   .chip.core { background: var(--core-bg); color: var(--core-fg); }
-  .chip.adj { background: var(--adj-bg); color: var(--adj-fg); }
-  .chip.exp { background: var(--exp-bg); color: var(--exp-fg); }
-  .chip.cut { background: var(--cut-bg); color: var(--cut-fg); }
-  .details { display: none; margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; font-size: 0.92rem; }
-  .card[aria-expanded="true"] .details { display: block; }
-  .details dt { font-weight: 700; margin-top: 6px; }
-  .details dd { margin: 0; }
-  .hint { font-size: 0.8rem; color: var(--muted); }
-  section.cut { margin: 8px 28px 32px; }
-  .cut-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-  footer { padding: 0 28px 28px; color: var(--muted); font-size: 0.85rem; }
+  .chip.adj  { background: var(--adj-bg);  color: var(--adj-fg); }
+  .chip.exp  { background: var(--exp-bg);  color: var(--exp-fg); }
+  .chip.sinker { background: var(--sink-bg); color: var(--sink-fg); }
+  .hint { display: block; margin-top: 8px; font-size: 0.85rem; color: var(--muted); }
+  .hint::before { content: "\25B8  "; }
+  .card[open] .hint::before { content: "\25BE  "; }
+  .card dl { margin: 0; padding: 4px 14px 14px; border-top: 1px solid var(--border); }
+  .card dt { font-weight: 700; margin-top: 10px; }
+  .card dd { margin: 2px 0 0; }
+  footer { margin-top: 24px; font-size: 0.9rem; }
 </style>
 </head>
 <body>
-<header>
-  <div>
-    <h1>RouteLogic Velocity: Now / Next / Later</h1>
-    <p class="sub">Module 4 roadmap for the Real-Time Dispatcher. Click any card to see its rationale and metric link.</p>
-  </div>
-  <button class="theme" id="themeToggle" type="button" aria-pressed="false">Dark theme</button>
-</header>
-<p class="anchors"><strong>Primary metric:</strong> dispatchers act on delivery problems before customers feel them, through trustworthy live visibility and a dependable channel to drivers (reporting coordinator CSAT +30% from 1.3; workaround time down 10 of 31 min/day by week 2).
-<strong>Guardrail:</strong> Scheduling CSAT for coordinators.
-<strong>Team:</strong> 2 eng, 1 designer, 1 CS lead; 4-week pilot, 3 accounts.</p>
+<div class="page">
 
-<div class="mix" id="mix"></div>
+  <header>
+    <div>
+      <h1>RouteLogic Velocity: Now / Next / Later roadmap</h1>
+      <p class="muted">Module 4, Lab 1. Built for the Real-Time Dispatcher. Click any card to open its details.</p>
+    </div>
+    <button id="theme-toggle" type="button">Switch to dark theme</button>
+  </header>
 
-<main class="board">
-  <section class="lane" aria-labelledby="h-now"><h2 id="h-now">Now</h2><p class="lane-desc">This cycle: one major project v1 plus one quick win.</p><div id="lane-Now"></div></section>
-  <section class="lane" aria-labelledby="h-next"><h2 id="h-next">Next</h2><p class="lane-desc">Next one to two cycles.</p><div id="lane-Next"></div></section>
-  <section class="lane" aria-labelledby="h-later"><h2 id="h-later">Later</h2><p class="lane-desc">Explore bets and the rest of the backlog.</p><div id="lane-Later"></div></section>
-</main>
+  <!-- Strategic anchors -->
+  <section class="panel" aria-label="Strategic anchors">
+    <ul>
+      <li><strong>Persona:</strong> the Real-Time Dispatcher, often on night shift, who reassigns stops and steers drivers through late or failed deliveries as they happen.</li>
+      <li><strong>Primary metric:</strong> dispatchers act on delivery problems before customers feel them, through trustworthy live visibility and a dependable channel to drivers (reporting coordinator CSAT +30% from 1.3; workaround time down 10 of 31 minutes a day by week 2).</li>
+      <li><strong>Guardrail:</strong> Scheduling CSAT for coordinators must not drop.</li>
+      <li><strong>Team:</strong> 2 engineers, 1 designer, 1 CS lead. 4-week pilot with 3 accounts.</li>
+    </ul>
+  </section>
 
-<section class="cut" aria-labelledby="h-cut">
-  <h2 id="h-cut">Cut List</h2>
-  <p class="lane-desc">Time Sinkers and what we are saying no to this quarter.</p>
-  <div class="cut-grid" id="lane-Cut"></div>
-</section>
+  <!-- Now lane mix (70 / 20 / 10) -->
+  <section class="panel" aria-labelledby="mix-heading">
+    <h2 id="mix-heading">Now lane mix (70 / 20 / 10): 100 / 0 / 0</h2>
+    <p>Both Now items (B6a and B7a) are 70 Core, against a 70 / 20 / 10 target. This is deliberate: the pilot restores trust in the core dispatch loop first. The 20 Adjacent share arrives in Next (B4a, mobile dispatch) and the 10 Explore share sits in Later (B7, predictive alerts).</p>
+    <p class="muted">How to read a card: Value and Effort are scored 1 to 5. Value 4 or 5 is high value; Effort 1 or 2 is low effort. Quick Win = high value, low effort. Major Project = high value, high effort. Fill-In = low value, low effort. Time Sinker = low value, high effort.</p>
+  </section>
 
-<footer>Generated from the same scoring data as <code>04-roadmap/roadmap-prd-prototype.md</code>. Bracketed values are placeholders to be set before the pilot.</footer>
+  <main class="board">
+
+    <!-- ===================== NOW ===================== -->
+    <section class="lane" aria-labelledby="now-heading">
+      <h2 id="now-heading">Now</h2>
+      <p class="muted">This cycle: one major project v1 plus one quick win. Open a card to see what ships and when it is done.</p>
+
+      <!-- B6a: Driver Alert Notifications, v1: push on reassignment -->
+      <details class="card">
+        <summary>
+          <span class="id">B6a</span>
+          <span class="title">Driver Alert Notifications, v1: push on reassignment</span>
+          <span class="chips">
+            <span class="chip">Value 5</span>
+            <span class="chip">Effort 3</span>
+            <span class="chip">Major Project</span>
+            <span class="chip core">70 Core</span>
+          </span>
+          <span class="hint">Click for details</span>
+        </summary>
+        <dl>
+          <dt>What ships</dt>
+          <dd>Push notification to the driver app the moment a dispatcher reassigns a stop, with a "received" acknowledgment shown on the dispatcher board. Android and iOS, 3 pilot accounts.</dd>
+          <dt>When it is done</dt>
+          <dd>Live for all 3 pilot accounts by the end of week 2 (the week-2 checkpoint). Done when reassignments reach drivers in under [target seconds] for [target %] of changes, and pilot dispatchers stop re-sending changes in WhatsApp.</dd>
+          <dt>Rationale</dt>
+          <dd>Directly attacks the 8 to 15 minute reassignment delay with no push, the core of the moment of misery and the "dependable channel" half of the primary metric.</dd>
+          <dt>Metric link</dt>
+          <dd>Leading indicator: daily time lost to workarounds, 31 min/day, down 10 by week 2; Primary metric: reporting coordinator CSAT, +30% from 1.3</dd>
+        </dl>
+      </details>
+
+      <!-- B7a: Contextual AI ETA Display, v1: inline on the board -->
+      <details class="card">
+        <summary>
+          <span class="id">B7a</span>
+          <span class="title">Contextual AI ETA Display, v1: inline on the board</span>
+          <span class="chips">
+            <span class="chip">Value 4</span>
+            <span class="chip">Effort 2</span>
+            <span class="chip">Quick Win</span>
+            <span class="chip core">70 Core</span>
+          </span>
+          <span class="hint">Click for details</span>
+        </summary>
+        <dl>
+          <dt>What ships</dt>
+          <dd>The existing predictive ETA shown inline on every stop on the dispatcher board, with at-risk stops highlighted. Pilot accounts only.</dd>
+          <dt>When it is done</dt>
+          <dd>Live in the pilot by the end of week 1. Done when every pilot stop shows an ETA on the board and ETA use is measured against the 11% baseline.</dd>
+          <dt>Rationale</dt>
+          <dd>The ETA already exists (11% adoption); putting it on each stop on the board lets dispatchers spot late stops before customers call.</dd>
+          <dt>Metric link</dt>
+          <dd>Primary metric: reporting coordinator CSAT, +30% from 1.3 (the "live visibility" half)</dd>
+        </dl>
+      </details>
+    </section>
+
+    <!-- ===================== NEXT ===================== -->
+    <section class="lane" aria-labelledby="next-heading">
+      <h2 id="next-heading">Next</h2>
+      <p class="muted">The next one to two cycles, one line of scope each.</p>
+
+      <!-- B6: Driver Alert Notifications, full rollout -->
+      <details class="card">
+        <summary>
+          <span class="id">B6</span>
+          <span class="title">Driver Alert Notifications, full rollout</span>
+          <span class="chips">
+            <span class="chip">Value 5</span>
+            <span class="chip">Effort 4</span>
+            <span class="chip">Major Project</span>
+            <span class="chip core">70 Core</span>
+          </span>
+          <span class="hint">Click for details</span>
+        </summary>
+        <dl>
+          <dt>Scope</dt>
+          <dd>All accounts, plus compliance-flag alerts, once v1 hits its pilot targets.</dd>
+          <dt>Rationale</dt>
+          <dd>Extends v1 to all accounts and adds compliance-flag alerts once delivery reliability is proven in the pilot.</dd>
+          <dt>Metric link</dt>
+          <dd>Primary metric: reporting coordinator CSAT, +30% from 1.3</dd>
+        </dl>
+      </details>
+
+      <!-- B4a: Mobile-First Coordinator Dashboard, v1: dispatch only -->
+      <details class="card">
+        <summary>
+          <span class="id">B4a</span>
+          <span class="title">Mobile-First Coordinator Dashboard, v1: dispatch only</span>
+          <span class="chips">
+            <span class="chip">Value 4</span>
+            <span class="chip">Effort 3</span>
+            <span class="chip">Major Project</span>
+            <span class="chip adj">20 Adjacent</span>
+          </span>
+          <span class="hint">Click for details</span>
+        </summary>
+        <dl>
+          <dt>Scope</dt>
+          <dd>Live board and 2-tap reassignment on mobile; compliance and handoff stay out of v1.</dd>
+          <dt>Rationale</dt>
+          <dd>Reassign a stop in 2 taps from a phone, so night-shift dispatchers can act away from the desk instead of falling back to WhatsApp.</dd>
+          <dt>Metric link</dt>
+          <dd>Leading indicator: daily time lost to workarounds, 31 min/day, down 10 by week 2</dd>
+        </dl>
+      </details>
+
+      <!-- B7b: Contextual AI ETA Display, all accounts -->
+      <details class="card">
+        <summary>
+          <span class="id">B7b</span>
+          <span class="title">Contextual AI ETA Display, all accounts</span>
+          <span class="chips">
+            <span class="chip">Value 4</span>
+            <span class="chip">Effort 2</span>
+            <span class="chip">Quick Win</span>
+            <span class="chip core">70 Core</span>
+          </span>
+          <span class="hint">Click for details</span>
+        </summary>
+        <dl>
+          <dt>Scope</dt>
+          <dd>Roll out the board ETA beyond the pilot if dispatchers rate it trustworthy.</dd>
+          <dt>Rationale</dt>
+          <dd>Rolls the inline ETA to every account once pilot dispatchers confirm it is trustworthy.</dd>
+          <dt>Metric link</dt>
+          <dd>Primary metric: reporting coordinator CSAT, +30% from 1.3</dd>
+        </dl>
+      </details>
+    </section>
+
+    <!-- ===================== LATER ===================== -->
+    <section class="lane" aria-labelledby="later-heading">
+      <h2 id="later-heading">Later</h2>
+      <p class="muted">Explore bets and the rest of the backlog. Open a card to see the outcome and where the request came from.</p>
+
+      <!-- B7: Predictive at-risk alerts -->
+      <details class="card">
+        <summary>
+          <span class="id">B7</span>
+          <span class="title">Predictive at-risk alerts</span>
+          <span class="chips">
+            <span class="chip">Value 4</span>
+            <span class="chip">Effort 4</span>
+            <span class="chip">Major Project</span>
+            <span class="chip exp">10 Explore</span>
+          </span>
+          <span class="hint">Click for details</span>
+        </summary>
+        <dl>
+          <dt>Outcome</dt>
+          <dd>Dispatchers get warned about stops likely to go late before they do.</dd>
+          <dt>Request came from</dt>
+          <dd>Product team's AI ETA work (current ETA adoption 11%).</dd>
+          <dt>Rationale</dt>
+          <dd>Unproven bet: depends on the ETA model being accurate, which it can't be while driver status lags 20 to 60 minutes.</dd>
+          <dt>Metric link</dt>
+          <dd>Primary metric: reporting coordinator CSAT, +30% from 1.3</dd>
+        </dl>
+      </details>
+
+      <!-- B4: Mobile-First Coordinator Dashboard, full -->
+      <details class="card">
+        <summary>
+          <span class="id">B4</span>
+          <span class="title">Mobile-First Coordinator Dashboard, full</span>
+          <span class="chips">
+            <span class="chip">Value 4</span>
+            <span class="chip">Effort 5</span>
+            <span class="chip">Major Project</span>
+            <span class="chip adj">20 Adjacent</span>
+          </span>
+          <span class="hint">Click for details</span>
+        </summary>
+        <dl>
+          <dt>Outcome</dt>
+          <dd>Coordinators handle compliance and handoff on mobile, not just dispatch.</dd>
+          <dt>Request came from</dt>
+          <dd>Backlog request for core dispatch, compliance, and handoff in 2 taps.</dd>
+          <dt>Rationale</dt>
+          <dd>Too big for the next two cycles; the compliance and handoff parts don't touch the dispatcher's misery, so build them after the dispatch-only v1 proves mobile use.</dd>
+          <dt>Metric link</dt>
+          <dd>Guardrail: Scheduling CSAT for coordinators must not drop</dd>
+        </dl>
+      </details>
+
+      <!-- B1: One-Click Compliance Checklist -->
+      <details class="card">
+        <summary>
+          <span class="id">B1</span>
+          <span class="title">One-Click Compliance Checklist</span>
+          <span class="chips">
+            <span class="chip">Value 3</span>
+            <span class="chip">Effort 2</span>
+            <span class="chip">Fill-In</span>
+            <span class="chip core">70 Core</span>
+          </span>
+          <span class="hint">Click for details</span>
+        </summary>
+        <dl>
+          <dt>Outcome</dt>
+          <dd>Coordinators clear the 14.6-minute compliance step with a pre-filled form.</dd>
+          <dt>Request came from</dt>
+          <dd>Coordinator workflow time data and the team's compliance-friction goal.</dd>
+          <dt>Rationale</dt>
+          <dd>Saves time on the 14.6-minute compliance step, but compliance isn't the dispatcher's moment of misery and won't move the primary metric.</dd>
+          <dt>Metric link</dt>
+          <dd>Guardrail: Scheduling CSAT for coordinators must not drop</dd>
+        </dl>
+      </details>
+
+      <!-- B5: Step Progress Indicator -->
+      <details class="card">
+        <summary>
+          <span class="id">B5</span>
+          <span class="title">Step Progress Indicator</span>
+          <span class="chips">
+            <span class="chip">Value 2</span>
+            <span class="chip">Effort 1</span>
+            <span class="chip">Fill-In</span>
+            <span class="chip core">70 Core</span>
+          </span>
+          <span class="hint">Click for details</span>
+        </summary>
+        <dl>
+          <dt>Outcome</dt>
+          <dd>Dispatchers always know where they are in the dispatch workflow.</dd>
+          <dt>Request came from</dt>
+          <dd>UX request from the dispatch workflow backlog.</dd>
+          <dt>Rationale</dt>
+          <dd>Cheap, but signposting a long workflow doesn't make it shorter or the board more trustworthy.</dd>
+          <dt>Metric link</dt>
+          <dd>No direct link to the primary metric</dd>
+        </dl>
+      </details>
+
+      <!-- B9: Compliance Audit Trail Export -->
+      <details class="card">
+        <summary>
+          <span class="id">B9</span>
+          <span class="title">Compliance Audit Trail Export</span>
+          <span class="chips">
+            <span class="chip">Value 2</span>
+            <span class="chip">Effort 2</span>
+            <span class="chip">Fill-In</span>
+            <span class="chip core">70 Core</span>
+          </span>
+          <span class="hint">Click for details</span>
+        </summary>
+        <dl>
+          <dt>Outcome</dt>
+          <dd>Compliance admins produce a regulatory audit PDF in one click.</dd>
+          <dt>Request came from</dt>
+          <dd>Enterprise compliance and audit requirements.</dd>
+          <dt>Rationale</dt>
+          <dd>Enterprise capability to keep available but out of the dispatcher's way; no link to live coordination.</dd>
+          <dt>Metric link</dt>
+          <dd>No direct link to the primary metric</dd>
+        </dl>
+      </details>
+    </section>
+
+  </main>
+
+  <!-- ===================== CUT LIST ===================== -->
+  <section class="panel" aria-labelledby="cut-heading">
+    <h2 id="cut-heading">Cut List</h2>
+    <p class="muted">Time Sinkers and what we are saying no to this quarter.</p>
+    <div class="cut-grid">
+
+      <!-- B3: Shift Handoff Wizard -->
+      <details class="card">
+        <summary>
+          <span class="id">B3</span>
+          <span class="title">Shift Handoff Wizard</span>
+          <span class="chips">
+            <span class="chip">Value 3</span>
+            <span class="chip">Effort 3</span>
+            <span class="chip sinker">Time Sinker</span>
+            <span class="chip core">70 Core</span>
+          </span>
+          <span class="hint">Click for details</span>
+        </summary>
+        <dl>
+          <dt>Rationale</dt>
+          <dd>A guided multi-step flow adds layers to a product users already find cluttered. Handoffs are painful because nobody trusts the board, and the Now lane fixes that directly.</dd>
+          <dt>Metric link</dt>
+          <dd>Cut: would not move the primary metric</dd>
+        </dl>
+      </details>
+
+      <!-- B2: Smart Daily Report Auto-Fill -->
+      <details class="card">
+        <summary>
+          <span class="id">B2</span>
+          <span class="title">Smart Daily Report Auto-Fill</span>
+          <span class="chips">
+            <span class="chip">Value 2</span>
+            <span class="chip">Effort 3</span>
+            <span class="chip sinker">Time Sinker</span>
+            <span class="chip exp">10 Explore</span>
+          </span>
+          <span class="hint">Click for details</span>
+        </summary>
+        <dl>
+          <dt>Rationale</dt>
+          <dd>Back-office reporting with an unproven AI layer. It doesn't help a dispatcher during a late delivery and adds the admin scope Velocity is meant to strip.</dd>
+          <dt>Metric link</dt>
+          <dd>Cut: would not move the primary metric</dd>
+        </dl>
+      </details>
+
+      <!-- B8: Fleet Analytics Manager View -->
+      <details class="card">
+        <summary>
+          <span class="id">B8</span>
+          <span class="title">Fleet Analytics Manager View</span>
+          <span class="chips">
+            <span class="chip">Value 2</span>
+            <span class="chip">Effort 4</span>
+            <span class="chip sinker">Time Sinker</span>
+            <span class="chip adj">20 Adjacent</span>
+          </span>
+          <span class="hint">Click for details</span>
+        </summary>
+        <dl>
+          <dt>Rationale</dt>
+          <dd>Built for executives, who already have financial reporting. It spends scarce engineering on the admin layer the largest account calls a burden.</dd>
+          <dt>Metric link</dt>
+          <dd>Cut: would not move the primary metric</dd>
+        </dl>
+      </details>
+
+      <!-- B10: In-App Coordinator Training -->
+      <details class="card">
+        <summary>
+          <span class="id">B10</span>
+          <span class="title">In-App Coordinator Training</span>
+          <span class="chips">
+            <span class="chip">Value 2</span>
+            <span class="chip">Effort 3</span>
+            <span class="chip sinker">Time Sinker</span>
+            <span class="chip adj">20 Adjacent</span>
+          </span>
+          <span class="hint">Click for details</span>
+        </summary>
+        <dl>
+          <dt>Rationale</dt>
+          <dd>Training papers over complexity instead of removing it. All seven focus-group drivers said speed of core actions matters more than any new feature.</dd>
+          <dt>Metric link</dt>
+          <dd>Cut: would not move the primary metric</dd>
+        </dl>
+      </details>
+    </div>
+  </section>
+
+  <footer class="muted">Same scoring data as 04-roadmap/roadmap-prd-prototype.md. Values in [brackets] are placeholders to set before the pilot.</footer>
+
+</div>
 
 <script>
-const M_PRIMARY = "Primary metric: reporting coordinator CSAT (+30% from 1.3)";
-const M_LEAD = "Leading indicator: daily time lost to workarounds (31 min/day, down 10 by week 2)";
-const M_GUARD = "Guardrail: Scheduling CSAT for coordinators must not drop";
-const items = [
-  {id:"B6a", f:"Driver Alert Notifications, v1: push on reassignment", v:5, e:3, q:"Major Project", b:"70", lane:"Now",
-   r:"Directly attacks the 8 to 15 minute reassignment delay with no push, the core of the moment of misery and the \"dependable channel\" half of the primary metric.",
-   m:M_LEAD + "; " + M_PRIMARY,
-   ships:"Push notification to the driver app the moment a dispatcher reassigns a stop, with a \"received\" acknowledgment shown on the dispatcher board. Android and iOS, 3 pilot accounts.",
-   done:"Live for all 3 pilot accounts by end of week 2 (week-2 checkpoint). Done when reassignments reach drivers in under [target seconds] for [target %] of changes and pilot dispatchers stop re-sending changes in WhatsApp."},
-  {id:"B7a", f:"Contextual AI ETA Display, v1: inline on the board", v:4, e:2, q:"Quick Win", b:"70", lane:"Now",
-   r:"The ETA already exists (11% adoption); putting it on each stop on the board lets dispatchers spot late stops before customers call.",
-   m:M_PRIMARY + " (\"visibility\" half)",
-   ships:"The existing predictive ETA shown inline on every stop on the dispatcher board, with at-risk stops highlighted. Pilot accounts only.",
-   done:"Live in the pilot by end of week 1. Done when every pilot stop shows an ETA on the board and ETA use is measured against the 11% baseline."},
-  {id:"B6", f:"Driver Alert Notifications, full rollout", v:5, e:4, q:"Major Project", b:"70", lane:"Next",
-   r:"Extends v1 to all accounts and adds compliance-flag alerts once delivery reliability is proven in the pilot.", m:M_PRIMARY,
-   scope:"All accounts, plus compliance-flag alerts, once v1 hits its pilot targets."},
-  {id:"B4a", f:"Mobile-First Coordinator Dashboard, v1: dispatch only", v:4, e:3, q:"Major Project", b:"20", lane:"Next",
-   r:"Reassign a stop in 2 taps from a phone, so night-shift dispatchers can act away from the desk instead of falling back to WhatsApp.", m:M_LEAD,
-   scope:"Live board and 2-tap reassignment on mobile; compliance and handoff stay out."},
-  {id:"B7b", f:"Contextual AI ETA Display, all accounts", v:4, e:2, q:"Quick Win", b:"70", lane:"Next",
-   r:"Rolls the inline ETA to every account once pilot dispatchers confirm it is trustworthy.", m:M_PRIMARY,
-   scope:"Roll out the board ETA beyond the pilot if dispatchers rate it trustworthy."},
-  {id:"B7", f:"Predictive at-risk alerts", v:4, e:4, q:"Major Project", b:"10", lane:"Later",
-   r:"Unproven bet: depends on the ETA model being accurate, which it can't be while driver status lags 20 to 60 minutes.", m:M_PRIMARY,
-   outcome:"Dispatchers get warned about stops likely to go late before they do.", src:"Product team's AI ETA work (current ETA adoption 11%)."},
-  {id:"B4", f:"Mobile-First Coordinator Dashboard, full", v:4, e:5, q:"Major Project", b:"20", lane:"Later",
-   r:"Too big for the next two cycles; compliance and handoff parts don't touch the dispatcher's misery, so build them after the dispatch-only v1 proves mobile use.", m:M_GUARD,
-   outcome:"Coordinators handle compliance and handoff on mobile, not just dispatch.", src:"Backlog request for core dispatch, compliance, and handoff in 2 taps."},
-  {id:"B1", f:"One-Click Compliance Checklist", v:3, e:2, q:"Fill-In", b:"70", lane:"Later",
-   r:"Saves time on the 14.6-minute compliance step, but compliance isn't the dispatcher's moment of misery and won't move the primary metric.", m:M_GUARD,
-   outcome:"Coordinators clear the 14.6-minute compliance step with a pre-filled form.", src:"Coordinator workflow time data and the team's compliance-friction goal."},
-  {id:"B5", f:"Step Progress Indicator", v:2, e:1, q:"Fill-In", b:"70", lane:"Later",
-   r:"Cheap, but signposting a long workflow doesn't make it shorter or the board more trustworthy.", m:"No direct link to the primary metric",
-   outcome:"Dispatchers always know where they are in the dispatch workflow.", src:"UX request from the dispatch workflow backlog."},
-  {id:"B9", f:"Compliance Audit Trail Export", v:2, e:2, q:"Fill-In", b:"70", lane:"Later",
-   r:"Enterprise capability to keep available but out of the dispatcher's way; no link to live coordination.", m:"No direct link to the primary metric",
-   outcome:"Compliance admins produce a regulatory audit PDF in one click.", src:"Enterprise compliance and audit requirements."},
-  {id:"B3", f:"Shift Handoff Wizard", v:3, e:3, q:"Time Sinker", b:"70", lane:"Cut",
-   r:"A guided multi-step flow adds layers to a product users already find cluttered. Handoffs are painful because nobody trusts the board, and Now fixes that directly.", m:"Cut: would not move the primary metric"},
-  {id:"B2", f:"Smart Daily Report Auto-Fill", v:2, e:3, q:"Time Sinker", b:"10", lane:"Cut",
-   r:"Back-office reporting with an unproven AI layer. It doesn't help a dispatcher during a late delivery and adds the admin scope Velocity is meant to strip.", m:"Cut: would not move the primary metric"},
-  {id:"B8", f:"Fleet Analytics Manager View", v:2, e:4, q:"Time Sinker", b:"20", lane:"Cut",
-   r:"Built for executives, who already have financial reporting. It spends scarce engineering on the admin layer the largest account calls a burden.", m:"Cut: would not move the primary metric"},
-  {id:"B10", f:"In-App Coordinator Training", v:2, e:3, q:"Time Sinker", b:"20", lane:"Cut",
-   r:"Training papers over complexity instead of removing it. All seven focus-group drivers said speed of core actions matters more than any new feature.", m:"Cut: would not move the primary metric"}
-];
-const BUCKET = {"70":["core","70 Core"], "20":["adj","20 Adjacent"], "10":["exp","10 Explore"]};
-function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c])); }
-function card(it){
-  const [cls, label] = BUCKET[it.b];
-  let extra = "";
-  if (it.lane === "Now") extra = `<dt>What ships</dt><dd>${esc(it.ships)}</dd><dt>When it is done</dt><dd>${esc(it.done)}</dd>`;
-  if (it.lane === "Next") extra = `<dt>Scope</dt><dd>${esc(it.scope)}</dd>`;
-  if (it.lane === "Later") extra = `<dt>Outcome</dt><dd>${esc(it.outcome)}</dd><dt>Request came from</dt><dd>${esc(it.src)}</dd>`;
-  const qcls = it.lane === "Cut" ? "chip cut" : "chip";
-  return `<button class="card" type="button" aria-expanded="false" aria-controls="d-${it.id}">
-    <div class="card-top"><span class="id">${esc(it.id)}</span><span class="hint">Show details</span></div>
-    <div class="title">${esc(it.f)}</div>
-    <div class="chips"><span class="chip">Value ${it.v}</span><span class="chip">Effort ${it.e}</span>
-      <span class="${qcls}">${esc(it.q)}</span><span class="chip ${cls}">${label}</span></div>
-    <dl class="details" id="d-${it.id}">${extra}<dt>Rationale</dt><dd>${esc(it.r)}</dd><dt>Metric link</dt><dd>${esc(it.m)}</dd></dl>
-  </button>`;
-}
-["Now","Next","Later","Cut"].forEach(l => {
-  document.getElementById("lane-" + l).innerHTML = items.filter(i => i.lane === l).map(card).join("");
-});
-document.querySelectorAll(".card").forEach(c => c.addEventListener("click", () => {
-  const open = c.getAttribute("aria-expanded") === "true";
-  c.setAttribute("aria-expanded", String(!open));
-  c.querySelector(".hint").textContent = open ? "Show details" : "Hide details";
-}));
-const now = items.filter(i => i.lane === "Now");
-const pct = b => Math.round(100 * now.filter(i => i.b === b).length / now.length);
-document.getElementById("mix").innerHTML =
-  `<strong>Now lane mix (70 / 20 / 10): ${pct("70")} / ${pct("20")} / ${pct("10")}</strong> (B6a Core, B7a Core) against a 70 / 20 / 10 target. ` +
-  `Deliberate: the pilot restores trust in the core loop first. Adjacent arrives in Next (B4a); Explore sits in Later (B7).`;
-const btn = document.getElementById("themeToggle");
-function setTheme(t){
-  document.documentElement.setAttribute("data-theme", t);
-  btn.textContent = t === "dark" ? "Light theme" : "Dark theme";
-  btn.setAttribute("aria-pressed", String(t === "dark"));
-}
-setTheme(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-btn.addEventListener("click", () => setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
+  // Light/dark theme toggle. Everything else on the page works without this script.
+  (function () {
+    var root = document.documentElement;
+    var button = document.getElementById("theme-toggle");
+    function isDark() {
+      var forced = root.getAttribute("data-theme");
+      if (forced) return forced === "dark";
+      return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    }
+    function updateLabel() {
+      button.textContent = isDark() ? "Switch to light theme" : "Switch to dark theme";
+    }
+    button.addEventListener("click", function () {
+      root.setAttribute("data-theme", isDark() ? "light" : "dark");
+      updateLabel();
+    });
+    updateLabel();
+  })();
 </script>
 </body>
 </html>
