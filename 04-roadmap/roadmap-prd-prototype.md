@@ -42,7 +42,7 @@ _This cycle: one major project (first shippable version) plus one quick win that
 
 | ID | What ships | When it is done |
 |---|---|---|
-| B6a | Push notification to the driver app the moment a dispatcher reassigns a stop, with a "received" acknowledgment from the driver shown on the dispatcher board. Android and iOS, 3 pilot accounts. (2 engineers, designer for the acknowledgment state.) | Live for all 3 pilot accounts by the end of week 2, in time for the week-2 checkpoint. Done when reassignments reach drivers in under [target seconds] for [target %] of changes, and pilot dispatchers stop re-sending changes in WhatsApp (tracked by the CS lead in pilot interviews). |
+| B6a | Push notification to the driver app the moment a dispatcher reassigns a stop, with a "received" acknowledgment from the driver shown on the dispatcher board. Android and iOS, 3 pilot accounts. (2 engineers, designer for the acknowledgment state.) | Live for all 3 pilot accounts by the end of week 2, in time for the week-2 checkpoint. Done when reassignments reach drivers in under 30 seconds for 95% of changes sent while the driver has signal, and pilot dispatchers stop re-sending changes in WhatsApp (tracked by the CS lead in pilot interviews). |
 | B7a | The existing predictive ETA shown inline on every stop on the dispatcher board, with stops at risk of missing their window highlighted. Pilot accounts only. (Designer plus about 1 engineer-week.) | Live in the pilot by the end of week 1. Done when every pilot stop shows an ETA on the board and ETA use is measured against the 11% baseline. |
 
 > **Dependency outside the backlog:** the Android crash on routes over about 40 stops (Critical in M2 research) isn't a backlog item, but a push alert is worthless if the driver's app has crashed. It should be fixed alongside B6a, or B6a's pilot results will be muddied by drivers still on paper manifests.
@@ -114,7 +114,7 @@ _The key elements of your simplified PRD._
 **User stories**
 
 1. **As a** night-shift dispatcher, **I want** the driver's phone to alert them the moment I save a reassignment, **so that** they stop driving the old route.
-   - *Acceptance:* saving a reassignment sends a push to every affected driver within [target seconds]; the board shows "Sent" with a timestamp immediately.
+   - *Acceptance:* saving a reassignment sends a push to every affected driver within 30 seconds; the board shows "Sent" with a timestamp immediately.
 2. **As a** driver on a 46-stop Android route, **I want** the alert to open my updated route with the change highlighted and nothing else lost, **so that** I never need the office to read me stops again.
    - *Acceptance:* tapping the alert opens the route with added stops marked NEW, removed stops listed under "Removed," the new next stop at the top, and the remaining stop count correct; no stops disappear.
 3. **As a** dispatcher, **I want** to see that the driver has seen the change, **so that** I don't have to re-send it in WhatsApp.
@@ -130,12 +130,12 @@ _The key elements of your simplified PRD._
 
 **Functional requirements** (from Must Have)
 
-1. Saving a reassignment sends a push alert to every affected driver (the one losing the stop and the one gaining it) within [target seconds] in [target %] of sends.
+1. Saving a reassignment sends a push alert to every affected driver (the one losing the stop and the one gaining it) within 30 seconds in 95% of sends made while the phone has signal.
 2. The alert carries the route change, so the updated route is on the phone when the driver opens it; the driver never waits for the old 8 to 15 minute sync.
 3. The updated route shows added stops marked NEW, removed stops under "Removed," and the new next stop first.
 4. Applying a change never removes stops the dispatcher didn't change: remaining stop count after the update equals the count before, plus added stops, minus removed stops, including routes over 40 stops on Android.
 5. The driver confirms with one tap from the alert or the route screen.
-6. The board shows each driver's status as Sent, Delivered or Acknowledged, each with a timestamp, and updates without a page refresh.
+6. The board shows each driver's status as Sent (on its way), Sent · waiting for signal (queued because the phone is offline), Delivered or Acknowledged, each with a timestamp, and updates without a page refresh. "Sent" alone must never be shown for a change that is stuck in the queue.
 7. "Acknowledged" is set only by the driver's tap; the system never infers it from delivery or app opens.
 
 **Smart behaviors**
@@ -143,8 +143,8 @@ _The key elements of your simplified PRD._
 | Situation | Outcome |
 |---|---|
 | If the driver's phone has no signal when the change is sent | Then status stays "Sent · waiting for signal," the alert is queued, and it is delivered automatically when signal returns. |
-| If a driver hasn't tapped "Got it" within [X] minutes of delivery | Then the board flags the row "No confirmation: call driver" so the dispatcher calls one driver instead of messaging the group. |
-| If the dispatcher sends several changes to the same driver within [X] seconds | Then they go out as one alert listing every change. |
+| If a driver hasn't tapped "Got it" within 3 minutes of delivery | Then the board flags the row "No confirmation: call driver" so the dispatcher calls one driver instead of messaging the group. |
+| If the dispatcher sends several changes to the same driver within 60 seconds | Then they go out as one alert listing every change. |
 | If the reassigned stop was the driver's next stop | Then the alert says "Your next stop changed" and the route screen opens on the new next stop. |
 | If the change data on the phone doesn't match the latest saved change | Then the phone keeps showing the last confirmed route with "Updating route…" and hides "Got it" until the correct version arrives. |
 
@@ -170,7 +170,7 @@ _The key elements of your simplified PRD._
 **Edge cases**
 
 - **No signal (rural routes):** the alert queues; the board shows "waiting for signal" instead of a false "Delivered."
-- **Driver never confirms:** after [X] minutes the row is flagged for a call; the change is not resent automatically, to avoid duplicate alerts.
+- **Driver never confirms:** after 3 minutes the row is flagged for a call; the change is not resent automatically, to avoid duplicate alerts.
 - **Long Android routes (40+ stops):** the update applies only the changed stops; if it fails, the phone keeps the previous full route rather than showing a blank list.
 - **Stop reassigned twice in quick succession:** only the latest version is shown; superseded alerts are marked "Replaced by a newer change."
 - **Safety and hallucination guard:** the phone never displays a route it can't match to the latest saved version, and the board never shows "Acknowledged" without a driver tap. If data is uncertain, both sides say so ("Updating route…", "Not confirmed") instead of guessing. Alerts are glanceable and need one tap, so drivers aren't reading long text while driving.
@@ -185,7 +185,7 @@ _The key elements of your simplified PRD._
 | Eval | Type | Target |
 |---|---|---|
 | Route accuracy | % accuracy | 100% of test reassignments show the same added and removed stops on the phone as on the board, and remaining stop count matches on routes of 40+ stops. |
-| Change to confirmation | Time-on-task | Reassignment sent to driver acknowledged in under [target seconds] of system time, against the 8 to 15 minute baseline; dispatcher completes a reassignment in under [target seconds] on the board. |
+| Change to confirmation | Time-on-task | Median time from send to the driver's "Got it" under 3 minutes, against the 8 to 15 minute baseline; dispatcher completes a reassignment on the board in under 20 seconds. |
 | False confirmations | Safety trigger | 0 rows shown as "Delivered" while the phone is offline and 0 shown as "Acknowledged" without a driver tap. Any occurrence blocks the pilot. |
 
 _____
